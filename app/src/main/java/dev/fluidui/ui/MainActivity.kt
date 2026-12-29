@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.view.View
+import android.view.MotionEvent
 import android.view.WindowInsets
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -153,9 +154,37 @@ class MainActivity : Activity() {
         val view = LiquidView(this).apply {
             settings = prefs.liquid
             tint = prefs.tint()
+            showHitbox = true
             background = GradientDrawable().apply { setColor(0x40000000) }
         }
         preview = view
+        var dragX = 0f
+        var dragY = 0f
+        var startOffset = 0f
+        var startTop = 0f
+        view.setOnTouchListener { _, event ->
+            val density = resources.displayMetrics.density
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragX = event.rawX
+                    dragY = event.rawY
+                    startOffset = prefs.liquid.offsetXDp
+                    startTop = prefs.liquid.topDp
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val updated = prefs.liquid.copy(
+                        offsetXDp = (startOffset + (event.rawX - dragX) / density).coerceIn(-80f, 80f),
+                        topDp = (startTop + (event.rawY - dragY) / density).coerceIn(0f, 110f),
+                    )
+                    prefs.liquid = updated
+                    view.settings = updated
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
+        }
         page.add(view)
         previewNote = hint("").apply { setPadding(px(20), px(6), px(20), px(6)) }.also { page.add(it) }
         showLatest()
@@ -236,9 +265,6 @@ class MainActivity : Activity() {
             }, 12)
         }, 12)
 
-        list.add(card("Preview only, for now") {
-            add(hint("Your normal notification pop-ups are unchanged until the System UI step."), 6)
-        }, 12)
     }
 
     private fun setting(
