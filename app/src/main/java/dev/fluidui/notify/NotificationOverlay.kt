@@ -1,6 +1,11 @@
 package dev.fluidui.notify
 
 import android.app.PendingIntent
+import android.animation.ValueAnimator
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.View
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -155,6 +160,7 @@ object NotificationOverlay {
     private fun dismissWithSwipe(view: LiquidView) {
         timeout?.let(main::removeCallbacks)
         timeout = null
+        PhoneSteamOverlay.show(view.context, current?.first, view.tint, view.settings.opacity)
         view.dismissWithDroplets { dismissCurrent() }
     }
 
@@ -170,5 +176,63 @@ object NotificationOverlay {
             }
         }
         showNext()
+    }
+}
+
+
+/** Brief full-screen edge vapour accent shown during a swipe dismissal. */
+private object PhoneSteamOverlay {
+    fun show(context: Context, windowManager: WindowManager?, tint: Int, opacity: Float) {
+        if (windowManager == null) return
+        val density = context.resources.displayMetrics.density
+        val overlay = object : View(context) {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 5f * density
+                color = tint
+                maskFilter = android.graphics.BlurMaskFilter(15f * density, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+            var progress = 0f
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                val inset = (8f + 5f * progress) * density
+                paint.alpha = (145f * opacity * (1f - progress)).toInt().coerceIn(0, 255)
+                val rect = RectF(inset, inset, width - inset, height - inset)
+                canvas.drawRoundRect(rect, 34f * density, 34f * density, paint)
+                // A second, finer trace gives the edge a brief rising-steam shimmer.
+                paint.strokeWidth = 1.5f * density
+                paint.alpha = (85f * opacity * (1f - progress)).toInt().coerceIn(0, 255)
+                val inner = RectF(inset + 5f * density, inset + 5f * density,
+                    width - inset - 5f * density, height - inset - 5f * density)
+                canvas.drawRoundRect(inner, 30f * density, 30f * density, paint)
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        try {
+            windowManager.addView(overlay, params)
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 620L
+                addUpdateListener {
+                    overlay.progress = it.animatedValue as Float
+                    overlay.invalidate()
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        runCatching { windowManager.removeView(overlay) }
+                    }
+                })
+                start()
+            }
+        } catch (_: RuntimeException) {
+            // The notification dismissal itself must still complete if the accent cannot attach.
+        }
     }
 }
