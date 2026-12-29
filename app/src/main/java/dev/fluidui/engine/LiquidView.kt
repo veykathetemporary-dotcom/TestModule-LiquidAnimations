@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Typeface
+import android.animation.ValueAnimator
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.text.Layout
@@ -68,12 +69,36 @@ class LiquidView(context: Context) : View(context) {
     private val liquidPaint = Paint().apply { shader = this@LiquidView.shader }
     private val dropData = FloatArray(20)
     private val clip = Path()
+    private val dismissPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEAF5FF.toInt() }
+    private var dismissProgress = -1f
+    private var dismissAnimator: ValueAnimator? = null
     private val hitboxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF63D8FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * density; pathEffect = android.graphics.DashPathEffect(floatArrayOf(8f * density, 5f * density), 0f) }
     var showHitbox: Boolean = false
         set(value) { field = value; invalidate() }
     private val namePaint = textPaint(12f, 0xFF48536A.toInt(), false)
     private val titlePaint = textPaint(15f, 0xFF0E1524.toInt(), true)
     private val bodyPaint = textPaint(13f, 0xFF273044.toInt(), false)
+
+    fun dismissWithDroplets(onEnd: () -> Unit) {
+        dismissAnimator?.cancel()
+        dismissProgress = 0f
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 420L
+            addUpdateListener {
+                dismissProgress = it.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    dismissProgress = -1f
+                    dismissAnimator = null
+                    onEnd()
+                }
+            })
+        }
+        dismissAnimator = animator
+        animator.start()
+    }
 
     fun replay() {
         startedAt = NOT_STARTED
@@ -101,8 +126,23 @@ class LiquidView(context: Context) : View(context) {
         val box = hitbox()
         val frame = timeline.frame(time, box, density)
 
+        val dismissing = dismissProgress >= 0f
+        if (dismissing) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255f * (1f - dismissProgress)).toInt())
         drawLiquid(canvas, box, frame)
         drawContent(canvas, box, frame, item)
+        if (dismissing) {
+            canvas.restore()
+            val p = dismissProgress
+            val count = settings.droplets.coerceIn(2, 5)
+            val radius = (10f + 8f * (1f - p)) * density
+            for (i in 0 until count) {
+                val lane = (i - (count - 1) / 2f) * 0.19f
+                val x = width * (0.5f + lane)
+                val y = -radius + (height + radius * 2f) * p + i * 7f * density
+                dismissPaint.alpha = (255f * (1f - p * 0.72f)).toInt()
+                canvas.drawOval(x - radius * 0.72f, y - radius, x + radius * 0.72f, y + radius, dismissPaint)
+            }
+        }
         if (showHitbox) {
             canvas.drawRoundRect(RectF(box.left, box.top, box.left + box.width, box.top + box.height), settings.cornerDp * density, settings.cornerDp * density, hitboxPaint)
         }
