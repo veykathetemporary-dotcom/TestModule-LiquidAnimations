@@ -179,13 +179,17 @@ class MainActivity : Activity() {
         }
 
         list.add(card("System-wide notification styling") {
-            add(hint(if (prefs.systemUiEnabled) {
-                "Enabled. The LSPosed hook will style supported System UI notification rows after System UI restarts."
-            } else {
-                "Disabled by default. Turn this on to style real Android notification cards outside FLUID UI."
+            add(hint(when {
+                prefs.systemUiGuardDisabled -> "Paused by the safety guard after repeated rapid System UI starts. Tap below to reset and re-enable."
+                prefs.systemUiEnabled -> "Enabled. The LSPosed hook will style supported System UI notification rows after System UI restarts."
+                else -> "Disabled by default. Turn this on to style real Android notification cards outside FLUID UI."
             }), 6)
-            add(pill(if (prefs.systemUiEnabled) "Disable system styling" else "Enable system styling") {
-                prefs.systemUiEnabled = !prefs.systemUiEnabled
+            add(pill(if (prefs.systemUiEnabled && !prefs.systemUiGuardDisabled) {
+                "Disable system styling"
+            } else {
+                "Enable / reset system styling"
+            }) {
+                prefs.systemUiEnabled = !(prefs.systemUiEnabled && !prefs.systemUiGuardDisabled)
                 show()
             }, 10)
             add(hint("After changing this switch, open Phone and restart System UI. Existing notification actions and content remain Android-owned."), 8)
