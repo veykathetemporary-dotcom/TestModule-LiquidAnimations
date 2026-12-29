@@ -24,9 +24,12 @@ the device actually renders a notification through that class.
 
 ## Build status
 
-The feature-branch GitHub Actions run is triggered automatically on pushes.
-Record the final workflow result and APK artifact here after the run completes.
-A queued or in-progress workflow is not a successful build.
+GitHub Actions run **52580062004** built the release APK and completed
+`testReleaseUnitTest assembleRelease` successfully for source commit
+`0f8483b292206920d69e018fa0468f4a5a7e98f0`. The APK artifact was uploaded.
+The emulator smoke-test job was still running when this report was updated.
+The latest branch changes after that source commit only update documentation and
+the LSPosed entry-point comment; they do not alter executable source.
 
 ## Target-device status
 
