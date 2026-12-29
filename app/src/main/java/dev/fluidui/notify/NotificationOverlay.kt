@@ -82,17 +82,20 @@ object NotificationOverlay {
             var downY = 0f
             view.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; false }
+                    MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; true }
                     MotionEvent.ACTION_UP -> {
                         val dx = event.rawX - downX
                         val dy = event.rawY - downY
                         val threshold = 56f * item.context.resources.displayMetrics.density
                         if (abs(dx) > threshold || abs(dy) > threshold) {
                             dismissWithSwipe(view)
-                            true
-                        } else false
+                        } else {
+                            view.performClick()
+                        }
+                        true
                     }
-                    else -> false
+                    MotionEvent.ACTION_CANCEL -> true
+                    else -> true
                 }
             }
             val params = WindowManager.LayoutParams(
@@ -128,8 +131,7 @@ object NotificationOverlay {
     private fun dismissWithSwipe(view: LiquidView) {
         timeout?.let(main::removeCallbacks)
         timeout = null
-        view.animate().translationY(-view.height.toFloat() * 0.65f).alpha(0f).setDuration(260L)
-            .withEndAction { dismissCurrent() }.start()
+        view.dismissWithDroplets { dismissCurrent() }
     }
 
     private fun dismissCurrent() {
