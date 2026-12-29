@@ -69,17 +69,17 @@ class FluidListener : NotificationListenerService() {
         }
         NotificationPipeline.upsert(
             FluidNotification(
-                key = sbn.key,
-                packageName = sbn.packageName,
-                postTime = sbn.postTime,
-                ongoing = sbn.isOngoing,
-                appName = content.appName,
-                icon = content.icon,
-                title = content.title,
-                text = content.text,
-                contentIntent = sbn.notification.contentIntent,
-                actions = actions,
-                source = sbn,
+                sbn.key,
+                sbn.packageName,
+                sbn.postTime,
+                sbn.isOngoing,
+                content.appName,
+                content.icon,
+                content.title,
+                content.text,
+                sbn.notification.contentIntent,
+                actions,
+                sbn,
             ),
         )
         LatestNotification.publish(sbn.key, content)
