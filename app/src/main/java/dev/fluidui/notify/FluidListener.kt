@@ -46,7 +46,18 @@ class FluidListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        read(sbn)?.let { LatestNotification.publish(sbn.key, it) }
+        read(sbn)?.let { content ->
+            LatestNotification.publish(sbn.key, content)
+            NotificationOverlay.enqueue(
+                this,
+                sbn.key,
+                content,
+                sbn.notification.contentIntent,
+            ) {
+                // Remove the stock shade entry only after the replacement is attached.
+                cancelNotification(sbn.key)
+            }
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
