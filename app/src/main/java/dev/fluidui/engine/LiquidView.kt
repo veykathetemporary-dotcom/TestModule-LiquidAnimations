@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -67,6 +68,9 @@ class LiquidView(context: Context) : View(context) {
     private val liquidPaint = Paint().apply { shader = this@LiquidView.shader }
     private val dropData = FloatArray(20)
     private val clip = Path()
+    private val hitboxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF63D8FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f * density; pathEffect = android.graphics.DashPathEffect(floatArrayOf(8f * density, 5f * density), 0f) }
+    var showHitbox: Boolean = false
+        set(value) { field = value; invalidate() }
     private val namePaint = textPaint(12f, 0xFF48536A.toInt(), false)
     private val titlePaint = textPaint(15f, 0xFF0E1524.toInt(), true)
     private val bodyPaint = textPaint(13f, 0xFF273044.toInt(), false)
@@ -99,6 +103,9 @@ class LiquidView(context: Context) : View(context) {
 
         drawLiquid(canvas, box, frame)
         drawContent(canvas, box, frame, item)
+        if (showHitbox) {
+            canvas.drawRoundRect(RectF(box.left, box.top, box.left + box.width, box.top + box.height), settings.cornerDp * density, settings.cornerDp * density, hitboxPaint)
+        }
 
         if (scrubMs == null && !frame.done) postInvalidateOnAnimation()
     }
