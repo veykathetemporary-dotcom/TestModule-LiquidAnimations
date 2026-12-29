@@ -2,6 +2,9 @@ package dev.fluidui.notify
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.view.MotionEvent
+import kotlin.math.abs
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +23,7 @@ object NotificationOverlay {
     private data class Entry(
         val context: Context,
         val key: String,
+        val packageName: String,
         val content: dev.fluidui.engine.NotificationContent,
         val intent: PendingIntent?,
         val onAttached: () -> Unit,
@@ -34,6 +38,7 @@ object NotificationOverlay {
     fun enqueue(
         context: Context,
         key: String,
+        packageName: String,
         content: dev.fluidui.engine.NotificationContent,
         intent: PendingIntent?,
         onAttached: () -> Unit,
@@ -41,7 +46,7 @@ object NotificationOverlay {
         main.post {
             if (!Settings.canDrawOverlays(context)) return@post
             if (current?.second?.tag == key || !queuedKeys.add(key)) return@post
-            queue.addLast(Entry(context.applicationContext, key, content, intent, onAttached))
+            queue.addLast(Entry(context.applicationContext, key, packageName, content, intent, onAttached))
             showNext()
         }
     }
@@ -57,11 +62,37 @@ object NotificationOverlay {
                 tag = item.key
                 content = item.content
                 setOnClickListener {
+                    var launched = false
                     try {
                         item.intent?.send()
+                        launched = item.intent != null
                     } catch (_: PendingIntent.CanceledException) {
                     }
+                    if (!launched) {
+                        val launch = item.context.packageManager.getLaunchIntentForPackage(item.packageName)
+                        if (launch != null) {
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { item.context.startActivity(launch) }
+                        }
+                    }
                     dismissCurrent()
+                }
+            }
+            var downX = 0f
+            var downY = 0f
+            view.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; false }
+                    MotionEvent.ACTION_UP -> {
+                        val dx = event.rawX - downX
+                        val dy = event.rawY - downY
+                        val threshold = 56f * item.context.resources.displayMetrics.density
+                        if (abs(dx) > threshold || abs(dy) > threshold) {
+                            dismissWithSwipe(view)
+                            true
+                        } else false
+                    }
+                    else -> false
                 }
             }
             val params = WindowManager.LayoutParams(
@@ -92,6 +123,13 @@ object NotificationOverlay {
                 ).show()
             }
         }
+    }
+
+    private fun dismissWithSwipe(view: LiquidView) {
+        timeout?.let(main::removeCallbacks)
+        timeout = null
+        view.animate().translationY(-view.height.toFloat() * 0.65f).alpha(0f).setDuration(260L)
+            .withEndAction { dismissCurrent() }.start()
     }
 
     private fun dismissCurrent() {
