@@ -41,6 +41,18 @@ class Prefs(private val context: Context) {
                 .apply()
         }
 
+    /** Master switch for real System UI notification styling. Disabled by default. */
+    var systemUiEnabled: Boolean
+        get() = store.getBoolean("systemUiEnabled", false)
+        set(value) {
+            store.edit()
+                .putBoolean("systemUiEnabled", value)
+                .putBoolean("restartGuardDisabled", false)
+                .putInt("restartGuardStarts", 0)
+                .putLong("restartGuardLastStart", 0L)
+                .apply()
+        }
+
     var matchWallpaper: Boolean
         get() = store.getBoolean("matchWallpaper", true)
         set(value) = store.edit().putBoolean("matchWallpaper", value).apply()
