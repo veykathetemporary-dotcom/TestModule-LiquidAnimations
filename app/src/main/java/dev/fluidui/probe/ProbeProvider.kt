@@ -48,7 +48,7 @@ class ProbeProvider : ContentProvider() {
                         .putLong("restartGuardLastStart", next.lastStartMs)
                         .putInt("restartGuardStarts", next.starts)
                         .putBoolean("restartGuardDisabled", next.disabled)
-                        .apply()
+                        .commit()
                     Bundle().apply { putBoolean("enabled", !next.disabled) }
                 }
             }
