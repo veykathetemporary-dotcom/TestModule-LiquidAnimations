@@ -1,12 +1,17 @@
 package dev.fluidui.ui
 
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.PendingIntent
+import android.app.RemoteInput
 import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -50,6 +55,7 @@ class MainActivity : Activity() {
     private var tab = Tab.NOTIFICATIONS
     private var preview: LiquidView? = null
     private var previewNote: android.widget.TextView? = null
+    private var pendingReplyTest = false
     private var rootText = "Not checked yet. Checking may make your root manager ask for permission."
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -227,6 +233,11 @@ class MainActivity : Activity() {
             add(hint("This takes over heads-up pop-ups. Ongoing notifications and grouped summaries stay in the Android notification shade; the shade itself is not replaced."), 4)
         }, 12)
 
+        list.add(card("Reply test") {
+            add(hint("Send a sample notification now, with an inline Reply action. You do not need to wait for another app to notify you."), 6)
+            add(pill("Send test notification with Reply") { createReplyTestNotification() }, 10)
+        }, 12)
+
         list.add(card("Liquid") {
             add(pill("Replay") { view.replay() }, 10)
             add(slider("Step through", 0f, 100f, 1f, 100f, { "${it.roundToInt()}%" }) {
@@ -265,6 +276,58 @@ class MainActivity : Activity() {
             }, 12)
         }, 12)
 
+    }
+
+    private fun createReplyTestNotification() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingReplyTest = true
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102)
+            return
+        }
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel("fluid_reply_test", "FLUID UI reply test", NotificationManager.IMPORTANCE_HIGH),
+            )
+        }
+        val openIntent = PendingIntent.getActivity(
+            this, 4102, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val replyIntent = PendingIntent.getBroadcast(
+            this, 4103, Intent(this, dev.fluidui.notify.TestReplyReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        val reply = RemoteInput.Builder(dev.fluidui.notify.TestReplyReceiver.KEY)
+            .setLabel("Write a test reply")
+            .build()
+        val action = Notification.Action.Builder(null, "Reply", replyIntent)
+            .addRemoteInput(reply)
+            .build()
+        val notification = Notification.Builder(this, "fluid_reply_test")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("FLUID UI reply test")
+            .setContentText("Tap Reply to test the inline reply action.")
+            .setContentIntent(openIntent)
+            .setAutoCancel(true)
+            .addAction(action)
+            .build()
+        manager.notify(4102, notification)
+        Toast.makeText(this, "Test notification sent.", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4102 && pendingReplyTest) {
+            pendingReplyTest = false
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                createReplyTestNotification()
+            } else {
+                Toast.makeText(this, "Notification permission is needed for the reply test.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun setting(
