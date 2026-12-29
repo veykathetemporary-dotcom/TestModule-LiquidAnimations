@@ -83,7 +83,8 @@ class LiquidView(context: Context) : View(context) {
         dismissAnimator?.cancel()
         dismissProgress = 0f
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 420L
+            // Each selected droplet gets its own evaporation beat, followed by a short finish.
+            duration = (settings.droplets * 190L + 520L)
             addUpdateListener {
                 dismissProgress = it.animatedValue as Float
                 invalidate()
@@ -134,14 +135,43 @@ class LiquidView(context: Context) : View(context) {
                 canvas.restore()
                 val p = dismissProgress
                 val count = settings.droplets.coerceIn(2, 5)
-                val radius = (10f + 8f * (1f - p)) * density
-                for (i in 0 until count) {
-                    val lane = (i - (count - 1) / 2f) * 0.19f
-                    val x = width * (0.5f + lane)
-                    val y = -radius + (height + radius * 2f) * p + i * 7f * density
-                    dismissPaint.alpha = (255f * (1f - p * 0.72f)).toInt()
-                    canvas.drawOval(x - radius * 0.72f, y - radius, x + radius * 0.72f, y + radius, dismissPaint)
+                val beat = 1f / count
+                // A soft notification-coloured glow waits at the top edge and brightens
+                // as each droplet is pulled into it.
+                val active = (p / beat).toInt().coerceAtMost(count - 1)
+                val local = ((p - active * beat) / beat).coerceIn(0f, 1f)
+                val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = tint
+                    alpha = (150f * settings.opacity * (1f - p * 0.35f)).toInt().coerceIn(0, 255)
+                    maskFilter = android.graphics.BlurMaskFilter(22f * density, android.graphics.BlurMaskFilter.Blur.NORMAL)
                 }
+                canvas.drawRoundRect(
+                    RectF(width * 0.16f, -18f * density, width * 0.84f, 12f * density),
+                    18f * density, 18f * density, glowPaint
+                )
+                // Pull one droplet at a time upwards; it shrinks and fades into the glow.
+                for (i in 0 until count) {
+                    val start = i * beat
+                    val q = ((p - start) / beat).coerceIn(0f, 1f)
+                    if (p < start || q >= 1f) continue
+                    val x = width * (0.5f + (i - (count - 1) / 2f) * 0.105f)
+                    val fromY = box.top + box.height * (0.25f + i.toFloat() / count * 0.65f)
+                    val y = fromY * (1f - q)
+                    val radius = (9f + 5f * (1f - q)) * density * (1f - q * 0.82f)
+                    dismissPaint.color = tint
+                    dismissPaint.alpha = (255f * settings.opacity * (1f - q)).toInt().coerceIn(0, 255)
+                    canvas.drawOval(x - radius * 0.7f, y - radius, x + radius * 0.7f, y + radius, dismissPaint)
+                }
+                // A quick translucent vapour sweep traces the perimeter of the popup.
+                val steam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = (2.5f + 2f * (1f - p)) * density
+                    color = tint
+                    alpha = (105f * settings.opacity * (1f - p)).toInt().coerceIn(0, 255)
+                    maskFilter = android.graphics.BlurMaskFilter(8f * density, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+                val edge = RectF(2f * density, 2f * density, width - 2f * density, height - 2f * density)
+                canvas.drawRoundRect(edge, 28f * density, 28f * density, steam)
             }
             if (scrubMs == null && !frame.done && !dismissing) postInvalidateOnAnimation()
         }
