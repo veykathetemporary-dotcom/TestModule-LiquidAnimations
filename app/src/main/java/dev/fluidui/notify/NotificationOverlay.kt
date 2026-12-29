@@ -3,17 +3,18 @@ package dev.fluidui.notify
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.view.MotionEvent
-import kotlin.math.abs
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.Toast
 import dev.fluidui.engine.LiquidView
 import java.util.ArrayDeque
+import kotlin.math.abs
 
 /**
  * Owns FLUID UI's heads-up surface. The source notification is cancelled only
@@ -61,36 +62,28 @@ object NotificationOverlay {
             val view = LiquidView(item.context).apply {
                 tag = item.key
                 content = item.content
-                setOnClickListener {
-                    var launched = false
-                    try {
-                        item.intent?.send()
-                        launched = item.intent != null
-                    } catch (_: PendingIntent.CanceledException) {
-                    }
-                    if (!launched) {
-                        val launch = item.context.packageManager.getLaunchIntentForPackage(item.packageName)
-                        if (launch != null) {
-                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { item.context.startActivity(launch) }
-                        }
-                    }
-                    dismissCurrent()
-                }
+                isClickable = true
             }
             var downX = 0f
             var downY = 0f
-            view.setOnTouchListener { _, event ->
+            var touchSlop = ViewConfiguration.get(item.context).scaledTouchSlop.toFloat()
+            view.setOnTouchListener { touched, event ->
                 when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; true }
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.rawX
+                        downY = event.rawY
+                        true
+                    }
                     MotionEvent.ACTION_UP -> {
                         val dx = event.rawX - downX
                         val dy = event.rawY - downY
-                        val threshold = 56f * item.context.resources.displayMetrics.density
-                        if (abs(dx) > threshold || abs(dy) > threshold) {
+                        val moved = abs(dx) > maxOf(touchSlop, 56f * item.context.resources.displayMetrics.density) ||
+                            abs(dy) > maxOf(touchSlop, 56f * item.context.resources.displayMetrics.density)
+                        if (moved) {
                             dismissWithSwipe(view)
                         } else {
-                            view.performClick()
+                            touched.performClick()
+                            openNotification(item)
                         }
                         true
                     }
@@ -126,6 +119,37 @@ object NotificationOverlay {
                 ).show()
             }
         }
+    }
+
+    private fun openNotification(item: Entry) {
+        var opened = false
+        try {
+            val pending = item.intent
+            if (pending != null) {
+                pending.send()
+                opened = true
+            }
+        } catch (_: Exception) {
+            // A stale or blocked PendingIntent should not prevent the app-launch fallback.
+        }
+
+        if (!opened) {
+            try {
+                val launch = item.context.packageManager.getLaunchIntentForPackage(item.packageName)
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    item.context.startActivity(launch)
+                    opened = true
+                }
+            } catch (_: Exception) {
+                // Keep the overlay alive long enough to show a useful failure message.
+            }
+        }
+
+        if (!opened) {
+            Toast.makeText(item.context, "FLUID UI couldn't open this notification.", Toast.LENGTH_SHORT).show()
+        }
+        dismissCurrent()
     }
 
     private fun dismissWithSwipe(view: LiquidView) {
