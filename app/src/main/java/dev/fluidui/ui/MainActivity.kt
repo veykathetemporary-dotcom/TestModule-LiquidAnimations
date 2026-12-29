@@ -178,6 +178,26 @@ class MainActivity : Activity() {
             }, 0)
         }
 
+        list.add(card("Notification takeover") {
+            add(hint("FLUID UI shows its own heads-up card and removes the matching Android notification only after the replacement is attached. If the overlay fails, Android keeps the original."), 6)
+            add(pill(if (Settings.canDrawOverlays(this)) "Overlay access ready" else "Enable takeover with root") {
+                Thread {
+                    val result = RootShell.allowNotificationOverlay()
+                    runOnUiThread {
+                        val ready = Settings.canDrawOverlays(this)
+                        val message = when {
+                            ready -> "Overlay access granted. FLUID UI can present incoming notifications."
+                            !result.ok -> "Root permission failed: " + result.output
+                            else -> "Android did not enable overlay access. Open Settings and allow FLUID UI under Display over other apps."
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                        show()
+                    }
+                }.start()
+            }, 10)
+            add(hint("This takes over heads-up pop-ups. Ongoing notifications and grouped summaries stay in the Android notification shade; the shade itself is not replaced."), 4)
+        }, 12)
+
         list.add(card("Liquid") {
             add(pill("Replay") { view.replay() }, 10)
             add(slider("Step through", 0f, 100f, 1f, 100f, { "${it.roundToInt()}%" }) {
