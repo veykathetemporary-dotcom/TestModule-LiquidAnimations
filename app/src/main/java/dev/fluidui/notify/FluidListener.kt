@@ -32,10 +32,10 @@ object LatestNotification {
                 key = newest?.key
                 content = newest?.let {
                     NotificationContent(
-                        appName = it.packageName,
+                        appName = it.appName,
                         title = it.title,
                         text = it.text,
-                        icon = null,
+                        icon = it.icon,
                     )
                 }
                 observer?.invoke()
@@ -73,6 +73,8 @@ class FluidListener : NotificationListenerService() {
                 packageName = sbn.packageName,
                 postTime = sbn.postTime,
                 ongoing = sbn.isOngoing,
+                appName = content.appName,
+                icon = content.icon,
                 title = content.title,
                 text = content.text,
                 contentIntent = sbn.notification.contentIntent,
@@ -88,8 +90,6 @@ class FluidListener : NotificationListenerService() {
         // Keep ongoing notifications and group summaries in the pipeline too.
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        if (title.isBlank() && text.isBlank()) return null
-
         var name = sbn.packageName
         var icon: Drawable? = null
         try {
