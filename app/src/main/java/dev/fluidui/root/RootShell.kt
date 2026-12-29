@@ -27,6 +27,10 @@ object RootShell {
         return Status(granted, manager, detail)
     }
 
+    /** Grant overlay access through the root manager; no notification data reaches the shell. */
+    fun allowNotificationOverlay(): Result =
+        exec("su", "-c", "appops set dev.fluidui SYSTEM_ALERT_WINDOW allow")
+
     /** System UI is restarted by Android on its own; this does not reboot the phone. */
     fun restartSystemUi(): Result = exec("su", "-c", "killall com.android.systemui")
 
