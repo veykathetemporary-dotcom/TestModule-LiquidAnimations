@@ -1,59 +1,68 @@
 # Architecture
 
-## Decision
+## Current notification integration
 
-One APK that is both the settings app and an LSPosed module. Visual changes happen inside the process that draws them (System UI, later One UI Home) through method hooks in memory. No system file or partition is modified.
+FLUID UI remains one APK: the settings app, notification listener and LSPosed
+module. The notification listener is used only for the in-app preview. Real
+system-wide styling is performed inside the System UI process.
 
-```
-FLUID UI app ── settings, previews, notification listener, root commands
-     │ shared engine (engine/): liquid physics + AGSL renderer
-     ▼
-LSPosed module ── System UI: notifications, Edge Glow, Now Bar
-               └─ One UI Home: icon presets, app-open animation
-```
+`SystemUiLiquidNotifications` is a runtime adapter for
+`com.android.systemui.statusbar.notification.row.ExpandableNotificationRow`.
+It hooks row lifecycle/background update methods and adds a translucent,
+rounded accent layer to the existing row background. It does not replace
+notification content, RemoteViews, click listeners, action buttons or intents.
+Because both the shade and some heads-up implementations use this row class,
+they can receive the style when they use this View path.
 
-The preview and the future System UI version use the same engine, so the preview stays accurate.
+`HeadsUpManagerImpl` manages heads-up lifecycle and pinning; it is not the
+notification card renderer. The device report also lists Compose-based
+heads-up classes. This adapter does not hook those Compose surfaces. A separate
+Compose adapter requires a live runtime hierarchy and exact component lifecycle
+on the target System UI build.
 
-## What needs which layer
+## Settings bridge
 
-| Feature | Standard Android | Root | SystemUI hook | Other hook | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Settings, previews | yes | | | | |
-| Reading notifications | yes | | | | Android may hide one-time codes from listeners |
-| Wallpaper colours | yes | | | | |
-| Pop-up over other apps | partly | | **preferred** | | An overlay cannot replace the system pop-up |
-| Live blur behind our own surfaces | partly | | yes | | Device can switch blur off (e.g. power saving) |
-| Edge Glow on app launch | partly | | yes | | |
-| Now Bar | | | yes | | Samsung-specific; class names unknown until the report |
-| Icon presets on the home screen | | | | One UI Home | An ordinary app cannot restyle other icons |
-| Widget glass | partly | | | One UI Home | Widgets cannot blur their own background |
-| Framework (system_server) | | | | avoided | Highest bootloop risk, not needed so far |
+The app stores settings in its private `fluid` preferences. System UI reads a
+small configuration Bundle through the exported `ProbeProvider`. The provider
+checks the calling UID's packages and accepts calls only from
+`com.android.systemui`. The master switch defaults to off. Changing it
+requires a System UI restart to refresh the injected adapter's cached settings.
 
-## Root and compatibility
+## Safety and fallback
 
-- The app talks to root only through `su`, so KernelSU (and forks), Magisk and APatch look the same to it. Commands are fixed constants in `RootShell`.
-- Hooks need LSPosed (the maintained "Vector" fork), which needs Zygisk (Zygisk Next on KernelSU/APatch).
-- On a Galaxy S25 with a locked bootloader, root is temporary and is lost on reboot. Restart System UI or soft reboot to load the module.
-- System UI differs between phones and One UI versions. Real hooks are written from the on-device report, look classes up defensively, and do nothing if something is missing.
+- Styling is opt-in and disabled by default.
+- Hooks are installed by runtime reflection; missing classes/methods are logged
+  and skipped rather than treated as fatal.
+- The adapter decorates the existing row instead of rebuilding or intercepting
+  notifications. The original notification content and action hierarchy remain.
+- A restart-loop heuristic disables styling after three System UI starts within
+  two minutes. This is not a reliable crash detector: rapid intentional restarts
+  can also trip it. The user can re-enable styling in the app, which resets it.
+- If the adapter cannot load or a row decoration throws, that row is left with
+  its original behaviour. Disable FLUID UI in LSPosed for recovery if needed.
 
-## Safety gates before the first visual hook
+## Compatibility
 
-1. An off switch inside the app that the hook checks before doing anything.
-2. A crash counter: if System UI restarts repeatedly, the hook disables itself.
-3. The original notification stays in place if ours fails, so nothing is lost and it stays clickable.
+The initial adapter is aimed at the standard View row class used by AOSP-derived
+System UI and present in the supplied Samsung System UI report. The report
+identifies One UI 9 / Android 17 on the target Galaxy S25, but class names alone
+do not prove which heads-up path is actually instantiated. Samsung Compose
+heads-up components are known to exist on that build and are not covered by this
+adapter.
 
-Version 0.1.0 changes nothing in System UI, so these are not needed yet.
+No backdrop blur is implemented. A translucent fill and subtle accent stroke
+are used instead; true backdrop blur is not consistently available to an
+injected child View across Android/OEM versions.
 
-## Build order
+The app declares Android 13+ as its minimum because its preview uses AGSL.
+The runtime notification adapter itself uses standard View/drawable APIs, but
+that does not imply universal OEM compatibility.
 
-1. Foundation, liquid preview, System UI report (0.1.0)
-2. Live notification animation in System UI, with the safety gates
-3. Icon presets (One UI Home)
-4. Edge Glow, Now Bar, widgets
-5. Integration and testing
+## Verification
 
-Icons come after notifications here because the notification engine and the System UI report unlock the most.
-
-## Testing
-
-GitHub builds the APK, runs unit tests, and on an Android 15 emulator sends a real notification and screenshots the app. The emulator has no root, LSPosed or Samsung System UI: those parts can only be tested on a phone.
+Automated CI can build the APK and run pure Kotlin tests plus an emulator
+smoke test. The emulator does not have root, LSPosed or Samsung One UI, so it
+cannot prove real System UI rendering. A rooted physical-device test must
+confirm heads-up and shade appearance, expansion, dismissal, remote input,
+action buttons, grouping, and crash-free System UI operation before this
+adapter can be called compatible on that device.
