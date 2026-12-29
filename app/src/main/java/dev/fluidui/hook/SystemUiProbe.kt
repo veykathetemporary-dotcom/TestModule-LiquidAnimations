@@ -46,7 +46,10 @@ object SystemUiProbe {
                     if (!started.compareAndSet(false, true)) return
                     // Wait until System UI has settled, then work off the main thread.
                     Handler(Looper.getMainLooper()).postDelayed({
-                        Thread { send(app, lpparam.classLoader) }.start()
+                        Thread {
+                            SystemUiLiquidNotifications.install(app, lpparam.classLoader)
+                            send(app, lpparam.classLoader)
+                        }.start()
                     }, 8_000)
                 }
             },
