@@ -51,6 +51,7 @@ class FluidListener : NotificationListenerService() {
             NotificationOverlay.enqueue(
                 this,
                 sbn.key,
+                sbn.packageName,
                 content,
                 sbn.notification.contentIntent,
             ) {
