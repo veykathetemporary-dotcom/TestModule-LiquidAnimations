@@ -17,6 +17,8 @@ data class FluidNotification(
     val packageName: String,
     val postTime: Long,
     val ongoing: Boolean,
+    val appName: String,
+    val icon: android.graphics.drawable.Drawable?,
     val title: String,
     val text: String,
     val contentIntent: PendingIntent?,
