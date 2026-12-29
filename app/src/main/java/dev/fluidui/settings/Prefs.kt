@@ -53,6 +53,9 @@ class Prefs(private val context: Context) {
                 .apply()
         }
 
+    val systemUiGuardDisabled: Boolean
+        get() = store.getBoolean("restartGuardDisabled", false)
+
     var matchWallpaper: Boolean
         get() = store.getBoolean("matchWallpaper", true)
         set(value) = store.edit().putBoolean("matchWallpaper", value).apply()
