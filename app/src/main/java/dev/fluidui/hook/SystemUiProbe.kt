@@ -44,12 +44,10 @@ object SystemUiProbe {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val app = param.args[0] as Application
                     if (!started.compareAndSet(false, true)) return
-                    // Wait until System UI has settled, then work off the main thread.
+                    // Install the visual adapter promptly; keep the expensive dex survey delayed.
+                    Thread { SystemUiLiquidNotifications.install(app, lpparam.classLoader) }.start()
                     Handler(Looper.getMainLooper()).postDelayed({
-                        Thread {
-                            SystemUiLiquidNotifications.install(app, lpparam.classLoader)
-                            send(app, lpparam.classLoader)
-                        }.start()
+                        Thread { send(app, lpparam.classLoader) }.start()
                     }, 8_000)
                 }
             },
