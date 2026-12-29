@@ -18,7 +18,7 @@ data class LiquidSettings(
     val offsetXDp: Float = 0f,
     val topDp: Float = 44f,
     val cornerDp: Float = 28f,
-    val opacity: Float = 0.86f,
+    val opacity: Float = 0.92f,
 ) {
     fun sanitized() = copy(
         droplets = droplets.coerceIn(2, 5),

@@ -72,17 +72,14 @@ object SystemUiProbe {
         out.appendLine("System UI: ${app.packageManager.getPackageInfo(app.packageName, 0).versionName}")
 
         val names = try {
-            val dex = DexFile(app.applicationInfo.sourceDir)
-            dex.entries().toList().filter { '$' !in it && interesting.containsMatchIn(it) }.sorted()
+            classNames(loader).filter { '$' !in it && interesting.containsMatchIn(it) }.distinct().sorted()
         } catch (t: Throwable) {
             out.appendLine("Class scan failed: $t")
             emptyList()
         }
-
-        out.appendLine()
         out.appendLine("Matching classes: ${names.size}")
-        names.take(500).forEach { out.appendLine(it) }
 
+        // Methods first: they matter most if the report has to be cut short.
         for (name in names.filter { it.substringAfterLast('.') in keyClasses }) {
             out.appendLine()
             out.appendLine("Methods of $name")
@@ -96,7 +93,21 @@ object SystemUiProbe {
                 out.appendLine("  unreadable: ${t.javaClass.simpleName}")
             }
         }
+
+        out.appendLine()
+        out.appendLine("Class list")
+        names.take(800).forEach { out.appendLine(it) }
         return out.toString().take(120_000)
+    }
+
+    /** Every class in the dex files System UI has actually loaded. */
+    private fun classNames(loader: ClassLoader): List<String> {
+        val pathList = XposedHelpers.getObjectField(loader, "pathList")
+        val elements = XposedHelpers.getObjectField(pathList, "dexElements") as Array<*>
+        return elements.flatMap { element ->
+            val dex = XposedHelpers.getObjectField(element, "dexFile") as DexFile?
+            dex?.entries()?.toList().orEmpty()
+        }
     }
 
     private fun property(name: String): String = try {

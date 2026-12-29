@@ -57,7 +57,13 @@ class Prefs(private val context: Context) {
     fun tint(): Int {
         if (matchWallpaper) {
             val colors = WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-            colors?.let { return it.primaryColor.toArgb() }
+            colors?.let {
+                // Dark wallpapers give dark colours; keep the hue but make it usable as a glass tint.
+                val hsv = FloatArray(3)
+                Color.colorToHSV(it.primaryColor.toArgb(), hsv)
+                hsv[2] = hsv[2].coerceAtLeast(0.85f)
+                return Color.HSVToColor(hsv)
+            }
         }
         return Color.HSVToColor(floatArrayOf(hue, intensity, 1f))
     }

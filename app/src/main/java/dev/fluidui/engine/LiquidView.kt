@@ -249,9 +249,11 @@ class LiquidView(context: Context) : View(context) {
                 float rim = smoothstep(-9.0 * edge, 0.0, d);
                 float light = max(dot(normal, float2(-0.53, -0.85)), 0.0);
                 float bounce = max(dot(normal, float2(0.53, 0.85)), 0.0);
-                float3 milk = mix(float3(0.93, 0.95, 0.98), tint, 0.20);
-                float3 color = mix(milk, tint, rim * 0.30);
-                color += rim * (light * 0.45 + bounce * 0.20);
+                // Keep the body milk-white; the accent only colours it gently.
+                float3 soft = mix(tint, float3(1.0), 0.45);
+                float3 milk = mix(float3(0.98, 0.99, 1.0), soft, 0.22);
+                float3 color = mix(milk, soft, rim * 0.55);
+                color += rim * (light * 0.40 + bounce * 0.18);
                 color = clamp(color, 0.0, 1.0);
                 float alpha = cover * clamp(opacity + rim * 0.12, 0.0, 1.0);
                 return half4(half3(color * alpha), half(alpha));

@@ -31,6 +31,11 @@ shot 3-colors
 open_app --es tab PHONE
 shot 4-phone
 
+# Only System UI may write the report: a write from anyone else must be refused.
+adb shell content call --uri content://dev.fluidui.probe --method report --extra report:s:forged \
+  > screens/provider.log 2>&1 || true
+grep -q 'Only System UI' screens/provider.log || { echo "Report provider accepted a stranger"; cat screens/provider.log; exit 1; }
+
 adb logcat -d -b crash > screens/crash.log
 if grep -q "$PKG" screens/crash.log; then
   echo "The app crashed:"; cat screens/crash.log; exit 1

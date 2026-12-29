@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -118,6 +119,8 @@ class MainActivity : Activity() {
                 show()
             }
             tabStrip.addView(view, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = px(8) })
+            // Keep the selected tab on screen.
+            if (item == tab) view.post { view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true) }
         }
 
         preview = null
