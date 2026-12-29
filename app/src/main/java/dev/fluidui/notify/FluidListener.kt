@@ -9,7 +9,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dev.fluidui.engine.NotificationContent
 
-/** The newest real notification, kept in memory only. Touch from the main thread. */
+/** Compatibility view for the in-app liquid preview; the pipeline stores every notification. */
 object LatestNotification {
     private val main = Handler(Looper.getMainLooper())
     private var key: String? = null
@@ -28,8 +28,16 @@ object LatestNotification {
     fun remove(oldKey: String) {
         main.post {
             if (key == oldKey) {
-                key = null
-                content = null
+                val newest = NotificationPipeline.snapshot().firstOrNull()
+                key = newest?.key
+                content = newest?.let {
+                    NotificationContent(
+                        appName = it.packageName,
+                        title = it.title,
+                        text = it.text,
+                        icon = null,
+                    )
+                }
                 observer?.invoke()
             }
         }
@@ -39,24 +47,45 @@ object LatestNotification {
 class FluidListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
+        // Rehydrate the entire active set, not just one "latest" notification.
         activeNotifications
             ?.sortedByDescending { it.postTime }
-            ?.firstNotNullOfOrNull { sbn -> read(sbn)?.let { sbn.key to it } }
-            ?.let { (key, content) -> LatestNotification.publish(key, content) }
+            ?.forEach { sbn -> read(sbn)?.let { publish(sbn, it) } }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        read(sbn)?.let { LatestNotification.publish(sbn.key, it) }
+        read(sbn)?.let { publish(sbn, it) }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        NotificationPipeline.remove(sbn.key)
         LatestNotification.remove(sbn.key)
+    }
+
+    private fun publish(sbn: StatusBarNotification, content: NotificationContent) {
+        val actions = sbn.notification.actions.orEmpty().mapNotNull { action ->
+            val intent = action.actionIntent ?: return@mapNotNull null
+            FluidNotificationAction(action.title?.toString().orEmpty(), intent)
+        }
+        NotificationPipeline.upsert(
+            FluidNotification(
+                key = sbn.key,
+                packageName = sbn.packageName,
+                postTime = sbn.postTime,
+                ongoing = sbn.isOngoing,
+                title = content.title,
+                text = content.text,
+                contentIntent = sbn.notification.contentIntent,
+                actions = actions,
+                source = sbn,
+            ),
+        )
+        LatestNotification.publish(sbn.key, content)
     }
 
     private fun read(sbn: StatusBarNotification): NotificationContent? {
         val n = sbn.notification
-        // Skip music players, downloads and group headers: they are not pop-up messages.
-        if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+        // Keep ongoing notifications and group summaries in the pipeline too.
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return null
@@ -68,7 +97,7 @@ class FluidListener : NotificationListenerService() {
             name = packageManager.getApplicationLabel(info).toString()
             icon = packageManager.getApplicationIcon(info)
         } catch (_: PackageManager.NameNotFoundException) {
-            // The app is hidden from us; the package name and no icon still work.
+            // The package name and no icon still work for hidden/uninstalled packages.
         }
         return NotificationContent(name, title, text, icon)
     }
