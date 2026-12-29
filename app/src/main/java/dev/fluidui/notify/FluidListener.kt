@@ -48,6 +48,9 @@ class FluidListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         read(sbn)?.let { content ->
             LatestNotification.publish(sbn.key, content)
+            // Keep FLUID UI's own inline-reply test notification in Android's shade,
+            // where the native RemoteInput action can be exercised.
+            if (sbn.packageName == packageName) return
             NotificationOverlay.enqueue(
                 this,
                 sbn.key,
