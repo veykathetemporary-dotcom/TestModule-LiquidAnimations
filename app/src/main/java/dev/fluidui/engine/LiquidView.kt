@@ -119,35 +119,40 @@ class LiquidView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val item = content ?: return
-        val now = SystemClock.uptimeMillis()
-        if (startedAt == NOT_STARTED) startedAt = now
-        val time = scrubMs ?: (now - startedAt).toFloat()
         val box = hitbox()
-        val frame = timeline.frame(time, box, density)
-
-        val dismissing = dismissProgress >= 0f
-        if (dismissing) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255f * (1f - dismissProgress)).toInt())
-        drawLiquid(canvas, box, frame)
-        drawContent(canvas, box, frame, item)
-        if (dismissing) {
-            canvas.restore()
-            val p = dismissProgress
-            val count = settings.droplets.coerceIn(2, 5)
-            val radius = (10f + 8f * (1f - p)) * density
-            for (i in 0 until count) {
-                val lane = (i - (count - 1) / 2f) * 0.19f
-                val x = width * (0.5f + lane)
-                val y = -radius + (height + radius * 2f) * p + i * 7f * density
-                dismissPaint.alpha = (255f * (1f - p * 0.72f)).toInt()
-                canvas.drawOval(x - radius * 0.72f, y - radius, x + radius * 0.72f, y + radius, dismissPaint)
+        val item = content
+        if (item != null) {
+            val now = SystemClock.uptimeMillis()
+            if (startedAt == NOT_STARTED) startedAt = now
+            val time = scrubMs ?: (now - startedAt).toFloat()
+            val frame = timeline.frame(time, box, density)
+            val dismissing = dismissProgress >= 0f
+            if (dismissing) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255f * (1f - dismissProgress)).toInt())
+            drawLiquid(canvas, box, frame)
+            drawContent(canvas, box, frame, item)
+            if (dismissing) {
+                canvas.restore()
+                val p = dismissProgress
+                val count = settings.droplets.coerceIn(2, 5)
+                val radius = (10f + 8f * (1f - p)) * density
+                for (i in 0 until count) {
+                    val lane = (i - (count - 1) / 2f) * 0.19f
+                    val x = width * (0.5f + lane)
+                    val y = -radius + (height + radius * 2f) * p + i * 7f * density
+                    dismissPaint.alpha = (255f * (1f - p * 0.72f)).toInt()
+                    canvas.drawOval(x - radius * 0.72f, y - radius, x + radius * 0.72f, y + radius, dismissPaint)
+                }
             }
+            if (scrubMs == null && !frame.done && !dismissing) postInvalidateOnAnimation()
         }
         if (showHitbox) {
-            canvas.drawRoundRect(RectF(box.left, box.top, box.left + box.width, box.top + box.height), settings.cornerDp * density, settings.cornerDp * density, hitboxPaint)
+            canvas.drawRoundRect(
+                RectF(box.left, box.top, box.left + box.width, box.top + box.height),
+                settings.cornerDp * density,
+                settings.cornerDp * density,
+                hitboxPaint,
+            )
         }
-
-        if (scrubMs == null && !frame.done) postInvalidateOnAnimation()
     }
 
     private fun drawLiquid(canvas: Canvas, box: Hitbox, frame: LiquidFrame) {
