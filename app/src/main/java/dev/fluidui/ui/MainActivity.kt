@@ -178,6 +178,20 @@ class MainActivity : Activity() {
             }, 0)
         }
 
+        list.add(card("System-wide notification styling") {
+            add(hint(if (prefs.systemUiEnabled) {
+                "Enabled. The LSPosed hook will style supported System UI notification rows after System UI restarts."
+            } else {
+                "Disabled by default. Turn this on to style real Android notification cards outside FLUID UI."
+            }), 6)
+            add(pill(if (prefs.systemUiEnabled) "Disable system styling" else "Enable system styling") {
+                prefs.systemUiEnabled = !prefs.systemUiEnabled
+                show()
+            }, 10)
+            add(hint("After changing this switch, open Phone and restart System UI. Existing notification actions and content remain Android-owned."), 8)
+            add(hint("This first adapter targets view-based notification rows. Samsung Compose-based heads-up layouts may remain unchanged."), 8)
+        }, 12)
+
         list.add(card("Liquid") {
             add(pill("Replay") { view.replay() }, 10)
             add(slider("Step through", 0f, 100f, 1f, 100f, { "${it.roundToInt()}%" }) {
@@ -216,9 +230,6 @@ class MainActivity : Activity() {
             }, 12)
         }, 12)
 
-        list.add(card("Preview only, for now") {
-            add(hint("Your normal notification pop-ups are unchanged until the System UI step."), 6)
-        }, 12)
     }
 
     private fun setting(
