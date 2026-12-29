@@ -9,16 +9,47 @@ import android.os.Binder
 import android.os.Bundle
 import java.io.File
 
-/** Accepts the System UI report, from System UI only. */
+/** Private control bridge: only the System UI UID may call these methods. */
 class ProbeProvider : ContentProvider() {
-
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
-        val context = context ?: return null
-        val callers = context.packageManager.getPackagesForUid(Binder.getCallingUid()).orEmpty()
-        if ("com.android.systemui" !in callers) throw SecurityException("Only System UI may send reports")
-        val report = extras?.getString("report") ?: return null
-        if (method == "report") file(context).writeText(report.take(120_000))
-        return Bundle.EMPTY
+        val ctx = context ?: return null
+        val callers = ctx.packageManager.getPackagesForUid(Binder.getCallingUid()).orEmpty()
+        if ("com.android.systemui" !in callers) throw SecurityException("Only System UI may call this provider")
+
+        val store = ctx.getSharedPreferences("fluid", Context.MODE_PRIVATE)
+        return when (method) {
+            "report" -> {
+                val report = extras?.getString("report") ?: return null
+                file(ctx).writeText(report.take(120_000))
+                Bundle.EMPTY
+            }
+            "config" -> Bundle().apply {
+                putBoolean("enabled", store.getBoolean("systemUiEnabled", false) &&
+                    !store.getBoolean("restartGuardDisabled", false))
+                putInt("accent", dev.fluidui.settings.Prefs(ctx).tint())
+                putFloat("cornerDp", store.getFloat("corner", 28f).coerceIn(0f, 48f))
+                putFloat("opacity", store.getFloat("opacity", 0.92f).coerceIn(0.55f, 1f))
+            }
+            "module_start" -> {
+                val enabled = store.getBoolean("systemUiEnabled", false)
+                if (!enabled || store.getBoolean("restartGuardDisabled", false)) {
+                    Bundle().apply { putBoolean("enabled", false) }
+                } else {
+                    val now = System.currentTimeMillis()
+                    val last = store.getLong("restartGuardLastStart", 0L)
+                    val previous = store.getInt("restartGuardStarts", 0)
+                    val starts = if (last > 0L && now >= last && now - last <= 120_000L) previous + 1 else 1
+                    val tripped = starts >= 3
+                    store.edit()
+                        .putLong("restartGuardLastStart", now)
+                        .putInt("restartGuardStarts", starts)
+                        .putBoolean("restartGuardDisabled", tripped)
+                        .apply()
+                    Bundle().apply { putBoolean("enabled", !tripped) }
+                }
+            }
+            else -> throw IllegalArgumentException("Unknown provider method")
+        }
     }
 
     override fun onCreate() = true
