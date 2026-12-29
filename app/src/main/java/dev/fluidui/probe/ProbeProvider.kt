@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import java.io.File
+import dev.fluidui.hook.RestartLoopGuard
+import dev.fluidui.hook.RestartLoopState
 
 /** Private control bridge: only the System UI UID may call these methods. */
 class ProbeProvider : ContentProvider() {
@@ -36,16 +38,18 @@ class ProbeProvider : ContentProvider() {
                     Bundle().apply { putBoolean("enabled", false) }
                 } else {
                     val now = System.currentTimeMillis()
-                    val last = store.getLong("restartGuardLastStart", 0L)
-                    val previous = store.getInt("restartGuardStarts", 0)
-                    val starts = if (last > 0L && now >= last && now - last <= 120_000L) previous + 1 else 1
-                    val tripped = starts >= 3
+                    val previous = RestartLoopState(
+                        starts = store.getInt("restartGuardStarts", 0),
+                        lastStartMs = store.getLong("restartGuardLastStart", 0L),
+                        disabled = store.getBoolean("restartGuardDisabled", false),
+                    )
+                    val next = RestartLoopGuard.next(previous, now)
                     store.edit()
-                        .putLong("restartGuardLastStart", now)
-                        .putInt("restartGuardStarts", starts)
-                        .putBoolean("restartGuardDisabled", tripped)
+                        .putLong("restartGuardLastStart", next.lastStartMs)
+                        .putInt("restartGuardStarts", next.starts)
+                        .putBoolean("restartGuardDisabled", next.disabled)
                         .apply()
-                    Bundle().apply { putBoolean("enabled", !tripped) }
+                    Bundle().apply { putBoolean("enabled", !next.disabled) }
                 }
             }
             else -> throw IllegalArgumentException("Unknown provider method")
