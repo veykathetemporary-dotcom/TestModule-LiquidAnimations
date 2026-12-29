@@ -22,6 +22,7 @@ object SystemUiLiquidNotifications {
     private const val AUTHORITY = "content://dev.fluidui.probe"
     private const val ROW = "com.android.systemui.statusbar.notification.row.ExpandableNotificationRow"
     private val originals = WeakHashMap<View, Drawable>()
+    private val applied = WeakHashMap<View, Drawable>()
     @Volatile private var enabled = false
     @Volatile private var accent = 0xFF8FB8FF.toInt()
     @Volatile private var radiusDp = 28f
@@ -73,7 +74,11 @@ object SystemUiLiquidNotifications {
     private fun decorate(row: View) {
         val density = row.resources.displayMetrics.density
         val base = synchronized(originals) {
-            originals[row] ?: (row.background ?: ColorDrawable(Color.TRANSPARENT)).also { originals[row] = it }
+            val current = row.background
+            // If System UI replaced its own background since our last pass, retain
+            // that new drawable as the base instead of restoring a stale one.
+            if (current != null && current !== applied[row]) originals[row] = current
+            originals[row] ?: ColorDrawable(Color.TRANSPARENT).also { originals[row] = it }
         }
         val fillAlpha = (opacity * 58f).toInt().coerceIn(24, 72)
         val glass = GradientDrawable().apply {
@@ -83,7 +88,9 @@ object SystemUiLiquidNotifications {
             setStroke((0.8f * density).coerceAtLeast(1f).toInt(),
                 Color.argb(105, Color.red(accent), Color.green(accent), Color.blue(accent)))
         }
-        row.background = LayerDrawable(arrayOf(base, glass))
+        val layer = LayerDrawable(arrayOf(base, glass))
+        synchronized(originals) { applied[row] = layer }
+        row.background = layer
     }
 
     private val HOOK_METHODS = setOf("onFinishInflate", "onAttachedToWindow", "updateBackgroundColors", "onLayout")
