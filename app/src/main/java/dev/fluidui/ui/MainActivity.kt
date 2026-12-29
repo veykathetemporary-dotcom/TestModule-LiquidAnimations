@@ -180,17 +180,17 @@ class MainActivity : Activity() {
 
         list.add(card("Notification takeover") {
             add(hint("FLUID UI shows its own heads-up card and removes the matching Android notification only after the replacement is attached. If the overlay fails, Android keeps the original."), 6)
-            add(pill(if (Settings.canDrawOverlays(this)) "Overlay access ready" else "Enable takeover with root") {
+            add(pill(if (Settings.canDrawOverlays(this@MainActivity)) "Overlay access ready" else "Enable takeover with root") {
                 Thread {
                     val result = RootShell.allowNotificationOverlay()
                     runOnUiThread {
-                        val ready = Settings.canDrawOverlays(this)
+                        val ready = Settings.canDrawOverlays(this@MainActivity)
                         val message = when {
                             ready -> "Overlay access granted. FLUID UI can present incoming notifications."
                             !result.ok -> "Root permission failed: " + result.output
                             else -> "Android did not enable overlay access. Open Settings and allow FLUID UI under Display over other apps."
                         }
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                         show()
                     }
                 }.start()
