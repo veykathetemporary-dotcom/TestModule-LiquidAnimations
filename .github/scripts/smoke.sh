@@ -6,6 +6,9 @@ PKG=dev.fluidui
 ACTIVITY=$PKG/.ui.MainActivity
 mkdir -p screens
 
+# Slow emulators throw "isn't responding" pop-ups for their own launcher; hide them.
+# A crash of our app is still caught through the crash log below.
+adb shell settings put global hide_error_dialogs 1
 adb install apk/*.apk
 adb shell cmd notification allow_listener $PKG/$PKG.notify.FluidListener
 adb logcat -c
