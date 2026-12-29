@@ -51,5 +51,5 @@ A rooted physical-device test is still required to confirm:
 - action buttons, remote input, dismissal, grouping and expansion still work;
 - no System UI crash or layout regression occurs.
 
-See [architecture](docs/ARCHITECTURE.md), [recovery](docs/RECOVERY.md), and
-[release notes](docs/RELEASE_NOTES.md).
+See [architecture](docs/ARCHITECTURE.md), [recovery](docs/RECOVERY.md),
+[release notes](docs/RELEASE_NOTES.md), and the [test report](docs/TEST_REPORT.md).
