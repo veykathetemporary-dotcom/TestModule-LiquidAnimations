@@ -10,6 +10,7 @@ import android.os.Bundle
 import java.io.File
 import dev.fluidui.hook.RestartLoopGuard
 import dev.fluidui.hook.RestartLoopState
+import dev.fluidui.notify.NotificationPipeline
 
 /** Private control bridge: only the System UI UID may call these methods. */
 class ProbeProvider : ContentProvider() {
@@ -20,6 +21,35 @@ class ProbeProvider : ContentProvider() {
 
         val store = ctx.getSharedPreferences("fluid", Context.MODE_PRIVATE)
         return when (method) {
+            // Binder-backed read-only bridge: System UI can obtain FLUID UI's live
+            // notification model from the app process. PendingIntents are forwarded
+            // unchanged so actions still execute as the originating application.
+            "notification_snapshot" -> {
+                val rows = NotificationPipeline.snapshot().map { item ->
+                    Bundle().apply {
+                        putString("key", item.key)
+                        putString("packageName", item.packageName)
+                        putString("appName", item.appName)
+                        putLong("postTime", item.postTime)
+                        putBoolean("ongoing", item.ongoing)
+                        putString("title", item.title)
+                        putString("text", item.text)
+                        putParcelable("contentIntent", item.contentIntent)
+                        val actionRows = ArrayList<Bundle>()
+                        item.actions.forEach { action ->
+                            actionRows.add(Bundle().apply {
+                                putString("title", action.title)
+                                putParcelable("intent", action.intent)
+                            })
+                        }
+                        putParcelableArrayList("actions", actionRows)
+                    }
+                }
+                Bundle().apply {
+                    putParcelableArrayList("notifications", ArrayList(rows))
+                    putLong("capturedAt", System.currentTimeMillis())
+                }
+            }
             "report" -> {
                 val report = extras?.getString("report") ?: return null
                 file(ctx).writeText(report.take(120_000))
