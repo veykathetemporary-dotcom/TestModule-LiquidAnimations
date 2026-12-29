@@ -11,7 +11,7 @@ object ModuleStatus {
     fun isActive(): Boolean = false
 }
 
-/** LSPosed entry point. This version only observes; it changes nothing in System UI. */
+/** LSPosed entry point for the app status hook and System UI notification adapter. */
 class FluidHook : IXposedHookLoadPackage {
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         try {
