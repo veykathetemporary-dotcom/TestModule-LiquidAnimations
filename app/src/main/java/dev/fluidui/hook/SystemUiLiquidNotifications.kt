@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -30,6 +31,8 @@ object SystemUiLiquidNotifications {
 
     fun install(app: Application, loader: ClassLoader) {
         try {
+            XposedBridge.log("FLUID UI: probing notification adapter for ${Build.MANUFACTURER} Android SDK ${Build.VERSION.SDK_INT}")
+            if (Build.VERSION.SDK_INT < 33) return
             val start = app.contentResolver.call(android.net.Uri.parse(AUTHORITY), "module_start", null, null)
             val config = app.contentResolver.call(android.net.Uri.parse(AUTHORITY), "config", null, null)
             enabled = start?.getBoolean("enabled", false) == true &&
