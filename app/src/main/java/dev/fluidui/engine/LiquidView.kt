@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -46,9 +47,22 @@ class LiquidView(context: Context) : View(context) {
 
     var content: NotificationContent? = null
         set(value) {
+            val previous = field
             field = value
             contentDescription = value?.let { "${it.appName}: ${it.title}. ${it.text}" }
-            replay()
+            if (previous != null && value != null && previous.title != value.title) {
+                // A track/activity change gets its own contained impact transition;
+                // do not replay the full entrance animation for every metadata update.
+                trackTransitionFrom = previous
+                trackTransitionStartedAt = SystemClock.uptimeMillis()
+                scrubMs = null
+                if (startedAt == NOT_STARTED) startedAt = SystemClock.uptimeMillis()
+                invalidate()
+            } else {
+                trackTransitionFrom = null
+                trackTransitionStartedAt = NOT_STARTED
+                replay()
+            }
         }
 
     /** When set, shows one frozen moment of the animation instead of playing it. */
@@ -62,6 +76,9 @@ class LiquidView(context: Context) : View(context) {
 
     private var timeline = LiquidTimeline(settings)
     private var startedAt = NOT_STARTED
+    private var trackTransitionFrom: NotificationContent? = null
+    private var trackTransitionStartedAt = NOT_STARTED
+    private val impactPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = resources.displayMetrics.density
     private val shader = RuntimeShader(SHADER)
     private val liquidPaint = Paint().apply { shader = this@LiquidView.shader }
@@ -98,7 +115,25 @@ class LiquidView(context: Context) : View(context) {
         val frame = timeline.frame(time, box, density)
 
         drawLiquid(canvas, box, frame)
-        drawContent(canvas, box, frame, item)
+        val oldItem = trackTransitionFrom
+        val transitionTime = if (trackTransitionStartedAt == NOT_STARTED) Long.MAX_VALUE
+            else now - trackTransitionStartedAt
+        if (oldItem != null && transitionTime in 0L..620L) {
+            val progress = (transitionTime / 620f).coerceIn(0f, 1f)
+            val shake = if (transitionTime < 190L) {
+                sin(transitionTime * 0.075f).toFloat() * 3.2f * density * (1f - progress)
+            } else 0f
+            val saved = canvas.save()
+            canvas.translate(shake, 0f)
+            drawContent(canvas, box, frame, oldItem, ((1f - progress) * 255f).toInt())
+            drawContent(canvas, box, frame, item, (progress * 255f).toInt())
+            canvas.restoreToCount(saved)
+            drawTrackImpact(canvas, box, progress, transitionTime)
+            postInvalidateOnAnimation()
+        } else {
+            trackTransitionFrom = null
+            drawContent(canvas, box, frame, item)
+        }
 
         if (scrubMs == null && !frame.done) postInvalidateOnAnimation()
     }
@@ -126,8 +161,14 @@ class LiquidView(context: Context) : View(context) {
     }
 
     /** The real text is clipped to the part of the surface the droplets have filled. */
-    private fun drawContent(canvas: Canvas, box: Hitbox, frame: LiquidFrame, item: NotificationContent) {
-        if (frame.reveal <= 0f) return
+    private fun drawContent(canvas: Canvas, box: Hitbox, frame: LiquidFrame, item: NotificationContent, alpha: Int = 255) {
+        if (frame.reveal <= 0f || alpha <= 0) return
+        val oldNameAlpha = namePaint.alpha
+        val oldTitleAlpha = titlePaint.alpha
+        val oldBodyAlpha = bodyPaint.alpha
+        namePaint.alpha = alpha
+        titlePaint.alpha = alpha
+        bodyPaint.alpha = alpha
         val front = box.top + box.height * frame.reveal
         val right = box.left + box.width
 
@@ -150,8 +191,11 @@ class LiquidView(context: Context) : View(context) {
         item.icon?.let {
             val left = (box.left + pad).roundToInt()
             val top = (box.top + pad).roundToInt()
+            val oldAlpha = it.alpha
+            it.alpha = alpha
             it.setBounds(left, top, left + iconSize, top + iconSize)
             it.draw(canvas)
+            it.alpha = oldAlpha
         }
 
         val textLeft = box.left + pad + iconSize + 12f * density
@@ -173,6 +217,37 @@ class LiquidView(context: Context) : View(context) {
             layout.draw(canvas)
         }
         canvas.restoreToCount(saved)
+        namePaint.alpha = oldNameAlpha
+        titlePaint.alpha = oldTitleAlpha
+        bodyPaint.alpha = oldBodyAlpha
+    }
+
+    /** Small liquid fragments fly into the app mark, impact, then merge into the new title. */
+    private fun drawTrackImpact(canvas: Canvas, box: Hitbox, progress: Float, elapsed: Long) {
+        val startX = box.left + box.width * 0.72f
+        val startY = box.top + box.height * 0.52f
+        val endX = box.left + 34f * density
+        val endY = box.top + 34f * density
+        for (i in 0 until 5) {
+            val local = ((progress - i * 0.055f) / (1f - i * 0.055f)).coerceIn(0f, 1f)
+            if (local <= 0f || local >= 1f) continue
+            val eased = local * local * (3f - 2f * local)
+            val x = startX + (endX - startX) * eased
+            val y = startY + (endY - startY) * eased - sin(local * Math.PI).toFloat() * 24f * density
+            val radius = (4.8f - local * 2.2f) * density
+            impactPaint.style = Paint.Style.FILL
+            impactPaint.color = Color.argb(((1f - local) * 190f).toInt(), 255, 255, 255)
+            canvas.drawCircle(x, y, radius, impactPaint)
+        }
+        if (elapsed < 260L) {
+            val impact = (elapsed / 260f).coerceIn(0f, 1f)
+            val ring = (8f + impact * 25f) * density
+            impactPaint.style = Paint.Style.STROKE
+            impactPaint.strokeWidth = 1.4f * density
+            impactPaint.color = Color.argb(((1f - impact) * 150f).toInt(), 255, 255, 255)
+            canvas.drawCircle(endX, endY, ring, impactPaint)
+            impactPaint.style = Paint.Style.FILL
+        }
     }
 
     private fun drawLine(canvas: Canvas, value: String, paint: TextPaint, x: Float, baseline: Float, width: Int) {
