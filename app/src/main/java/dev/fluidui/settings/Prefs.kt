@@ -41,6 +41,11 @@ class Prefs(private val context: Context) {
                 .apply()
         }
 
+    /** Master switch for the custom System UI Now Bar overlay. Disabled by default. */
+    var nowBarEnabled: Boolean
+        get() = store.getBoolean("nowBarEnabled", false)
+        set(value) = store.edit().putBoolean("nowBarEnabled", value).apply()
+
     /** Master switch for real System UI notification styling. Disabled by default. */
     var systemUiEnabled: Boolean
         get() = store.getBoolean("systemUiEnabled", false)
