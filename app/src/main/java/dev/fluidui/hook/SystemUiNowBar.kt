@@ -50,7 +50,6 @@ object SystemUiNowBar {
             val scale = intent.getIntExtra("scale", 100).coerceAtLeast(1)
             charging = plugged != 0 && status != 5
             batteryLevel = if (level >= 0) (level * 100 / scale) else -1
-            refresh()
         }
     }
 
@@ -111,7 +110,6 @@ object SystemUiNowBar {
             }
             windowManager?.addView(view, params)
             surface = view
-            refresh()
             schedulePoll()
         } catch (t: Throwable) {
             XposedBridge.log("FLUID UI: Now Bar attach failed: ${t.javaClass.simpleName}: ${t.message}")
@@ -168,7 +166,20 @@ object SystemUiNowBar {
                     .thenBy { it.getLong("postTime") },
             )
             val selectedKey = selected?.getString("key")
+            val selectedIsPriority = selected?.getBoolean("media") == true ||
+                selected?.getString("category") == "alarm" ||
+                selected?.getString("packageName").orEmpty().contains("clock", true)
+            val showCharging = charging && !selectedIsPriority
             val content = when {
+                showCharging -> {
+                    lastIntent = null
+                    NotificationContent(
+                        "System",
+                        "Charging",
+                        if (batteryLevel >= 0) "Battery at $batteryLevel%" else "Power connected",
+                        application.getDrawable(android.R.drawable.ic_lock_idle_charging),
+                    )
+                }
                 selected != null -> {
                     val packageName = selected.getString("packageName").orEmpty()
                     val icon = try { application.packageManager.getApplicationIcon(packageName) } catch (_: Throwable) { null }
@@ -178,15 +189,6 @@ object SystemUiNowBar {
                         selected.getString("title").orEmpty().ifBlank { selected.getString("category").orEmpty() },
                         selected.getString("text").orEmpty(),
                         icon,
-                    )
-                }
-                charging -> {
-                    lastIntent = null
-                    NotificationContent(
-                        "System",
-                        "Charging",
-                        if (batteryLevel >= 0) "Battery at $batteryLevel%" else "Power connected",
-                        application.getDrawable(android.R.drawable.ic_lock_idle_charging),
                     )
                 }
                 else -> null
