@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 
+# Rapid development pushes should build only the newest branch state.
+concurrency:
+  group: fluid-ui-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
