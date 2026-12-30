@@ -145,6 +145,14 @@ class MainActivity : Activity() {
     private fun nowBar(list: LinearLayout) {
         list.add(card("Liquid System Now Bar") {
             add(hint("A real System UI overlay for ongoing activities. It uses the liquid surface and keeps the originating notification intents intact."), 6)
+            if (!ModuleStatus.isActive()) {
+                add(hint("LSPosed is not active for FLUID UI yet. Enable the module for both FLUID UI and System UI before expecting the overlay."), 8)
+            }
+            if (!hasNotificationAccess()) {
+                add(pill("Grant notification access") {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }, 8)
+            }
             add(label(if (prefs.nowBarEnabled) "Enabled · restart System UI to apply" else "Disabled", 14f,
                 if (prefs.nowBarEnabled) 0xFF8CE6A8.toInt() else 0xFFFFC978.toInt()), 8)
             add(pill(if (prefs.nowBarEnabled) "Disable Now Bar" else "Enable Now Bar") {
