@@ -49,13 +49,15 @@ class LiquidView(context: Context) : View(context) {
             val previous = field
             field = value
             contentDescription = value?.let { "${it.appName}: ${it.title}. ${it.text}" }
-            if (previous != null && value != null && previous.title != value.title) {
-                // A track/activity change gets its own contained impact transition;
-                // do not replay the full entrance animation for every metadata update.
-                trackTransitionFrom = previous
-                trackTransitionStartedAt = SystemClock.uptimeMillis()
-                scrubMs = null
-                if (startedAt == NOT_STARTED) startedAt = SystemClock.uptimeMillis()
+            if (previous != null && value != null) {
+                if (previous.title != value.title || previous.appName != value.appName) {
+                    // A track/activity change gets its own contained impact transition;
+                    // do not replay the full entrance for every metadata/progress update.
+                    trackTransitionFrom = previous
+                    trackTransitionStartedAt = SystemClock.uptimeMillis()
+                    scrubMs = null
+                    if (startedAt == NOT_STARTED) startedAt = SystemClock.uptimeMillis()
+                }
                 invalidate()
             } else {
                 trackTransitionFrom = null
