@@ -102,9 +102,11 @@ object SystemUiLiquidNotifications {
         val density = row.resources.displayMetrics.density
         val base = synchronized(originals) {
             val current = row.background
+            // Avoid rebuilding the same layer on repeated lifecycle callbacks.
+            if (current != null && current === applied[row]) return
             // If System UI replaced its own background since our last pass, retain
             // that new drawable as the base instead of restoring a stale one.
-            if (current != null && current !== applied[row]) originals[row] = current
+            if (current != null) originals[row] = current
             originals[row] ?: ColorDrawable(Color.TRANSPARENT).also { originals[row] = it }
         }
         val fillAlpha = (opacity * 58f).toInt().coerceIn(24, 72)
@@ -126,6 +128,5 @@ object SystemUiLiquidNotifications {
         "onFinishInflate",
         "onAttachedToWindow",
         "updateBackgroundColors",
-        "onLayout",
     )
 }
