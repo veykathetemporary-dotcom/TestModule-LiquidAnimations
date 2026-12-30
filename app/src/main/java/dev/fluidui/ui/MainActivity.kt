@@ -145,6 +145,7 @@ class MainActivity : Activity() {
     private fun nowBar(list: LinearLayout) {
         list.add(card("Liquid System Now Bar") {
             add(hint("A real System UI overlay for ongoing activities. It uses the liquid surface and keeps the originating notification intents intact."), 6)
+            add(hint("First implementation: it currently coexists with Samsung's native Now Bar. The device probe is being expanded so the exact native view can be replaced without hiding unrelated System UI components."), 8)
             if (!ModuleStatus.isActive()) {
                 add(hint("LSPosed is not active for FLUID UI yet. Enable the module for both FLUID UI and System UI before expecting the overlay."), 8)
             }
