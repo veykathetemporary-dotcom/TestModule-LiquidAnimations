@@ -35,12 +35,12 @@ object SystemUiNowBar {
     private var windowManager: WindowManager? = null
     private var expanded = false
     private var currentKey: String? = null
-    private var charging = false
-    private var batteryLevel = -1
+    @Volatile private var charging = false
+    @Volatile private var batteryLevel = -1
     private var heightDp = 100f
     private var collapsedHeightDp = 100f
     private var expandedHeightDp = 218f
-    private var lastIntent: PendingIntent? = null
+    @Volatile private var lastIntent: PendingIntent? = null
     private var animator: ValueAnimator? = null
 
     private val batteryReceiver = object : BroadcastReceiver() {
