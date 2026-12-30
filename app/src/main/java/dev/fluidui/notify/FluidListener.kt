@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dev.fluidui.engine.NotificationContent
@@ -47,6 +48,8 @@ object LatestNotification {
 class FluidListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
+        super.onListenerConnected()
+        Log.i("FluidListener", "connected")
         // Rehydrate the entire active set, not just one "latest" notification.
         activeNotifications
             ?.sortedByDescending { it.postTime }
@@ -54,6 +57,7 @@ class FluidListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        Log.i("FluidListener", "posted ${sbn.packageName} key=${sbn.key}")
         read(sbn)?.let { publish(sbn, it) }
     }
 
