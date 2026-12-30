@@ -84,7 +84,12 @@ object SystemUiProbe {
         out.appendLine("Matching classes: ${names.size}")
 
         // Methods first: they matter most if the report has to be cut short.
-        for (name in names.filter { it.substringAfterLast('.') in keyClasses }) {
+        val methodTargets = names.filter { name ->
+            name.substringAfterLast('.') in keyClasses ||
+                Regex("NowBar|OngoingActivity|MediaData|MediaHost", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(name.substringAfterLast('.'))
+        }
+        for (name in methodTargets) {
             out.appendLine()
             out.appendLine("Methods of $name")
             try {
