@@ -45,7 +45,10 @@ object SystemUiProbe {
                     val app = param.args[0] as Application
                     if (!started.compareAndSet(false, true)) return
                     // Install the visual adapter promptly; keep the expensive dex survey delayed.
-                    Thread { SystemUiLiquidNotifications.install(app, lpparam.classLoader) }.start()
+                    Thread {
+                        SystemUiLiquidNotifications.install(app, lpparam.classLoader)
+                        SystemUiNowBar.install(app)
+                    }.start()
                     Handler(Looper.getMainLooper()).postDelayed({
                         Thread { send(app, lpparam.classLoader) }.start()
                     }, 8_000)
