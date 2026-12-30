@@ -17,6 +17,7 @@ import android.animation.ValueAnimator
 import dev.fluidui.engine.LiquidSettings
 import dev.fluidui.engine.LiquidView
 import dev.fluidui.engine.NotificationContent
+import de.robv.android.xposed.XposedBridge
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -66,7 +67,7 @@ object SystemUiNowBar {
             heightDp = collapsedHeightDp
             expandedHeightDp = (collapsedHeightDp + 118f).coerceAtMost(290f)
             windowManager = application.getSystemService(WindowManager::class.java)
-            application.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            application.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_EXPORTED)
             main.post { attach(application, config) }
             XposedBridge.log("FLUID UI: Now Bar overlay enabled")
         } catch (t: Throwable) {
