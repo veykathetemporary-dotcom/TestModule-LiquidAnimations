@@ -78,10 +78,11 @@ object SystemUiNowBar {
     private fun attach(application: Application, config: Bundle?) {
         if (!enabled || surface != null) return
         try {
+            val topOffsetDp = config?.getFloat("top", 44f)?.coerceIn(0f, 110f) ?: 44f
             val settings = LiquidSettings(
                 widthFraction = config?.getFloat("width", 0.92f) ?: 0.92f,
                 heightDp = collapsedHeightDp,
-                topDp = config?.getFloat("top", 44f) ?: 44f,
+                topDp = 0f,
                 cornerDp = config?.getFloat("cornerDp", 28f) ?: 28f,
                 opacity = config?.getFloat("opacity", 0.92f) ?: 0.92f,
             ).sanitized()
@@ -106,7 +107,7 @@ object SystemUiNowBar {
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 x = 0
-                y = 0
+                y = (topOffsetDp * application.resources.displayMetrics.density).toInt()
                 title = "FLUID UI Now Bar"
             }
             windowManager?.addView(view, params)
