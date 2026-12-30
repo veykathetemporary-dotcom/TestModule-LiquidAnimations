@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -89,6 +88,8 @@ class LiquidView(context: Context) : View(context) {
     private val bodyPaint = textPaint(13f, 0xFF273044.toInt(), false)
 
     fun replay() {
+        trackTransitionFrom = null
+        trackTransitionStartedAt = NOT_STARTED
         startedAt = NOT_STARTED
         scrubMs = null
         invalidate()
