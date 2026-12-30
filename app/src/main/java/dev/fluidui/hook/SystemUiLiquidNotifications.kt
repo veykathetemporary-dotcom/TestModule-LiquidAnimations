@@ -6,7 +6,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
-import android.net.Uri
 import android.os.Build
 import android.view.View
 import de.robv.android.xposed.XC_MethodHook
@@ -46,14 +45,38 @@ object SystemUiLiquidNotifications {
             opacity = config?.getFloat("opacity", opacity)?.coerceIn(0.55f, 1f) ?: opacity
 
             val rowClass = Class.forName(ROW, false, loader)
-            var hooked = 0
-            rowClass.declaredMethods.filter { it.name in HOOK_METHODS && !it.isSynthetic }.forEach { method ->
-                if (hook(method)) hooked++
+            val hooked = hookNotificationHierarchy(rowClass)
+            XposedBridge.log(
+                "FLUID UI: installed $hooked notification-row hooks across the SystemUI class hierarchy"
+            )
+            if (hooked == 0) {
+                XposedBridge.log("FLUID UI: target row was found, but no supported lifecycle methods were found")
             }
-            XposedBridge.log("FLUID UI: installed $hooked notification-row hooks on " + rowClass.name)
         } catch (t: Throwable) {
             XposedBridge.log("FLUID UI: notification adapter unavailable: ${t.javaClass.simpleName}: ${t.message}")
         }
+    }
+
+    /**
+     * Samsung/AOSP builds move lifecycle overrides between notification-row
+     * superclasses. Inspect the complete SystemUI-owned hierarchy, but stop
+     * before android.view classes so we never hook every View in SystemUI.
+     */
+    private fun hookNotificationHierarchy(rowClass: Class<*>): Int {
+        val seen = HashSet<String>()
+        var hooked = 0
+        var type: Class<*>? = rowClass
+
+        while (type != null && type.name.startsWith("com.android.systemui.")) {
+            for (method in type.declaredMethods) {
+                if (method.isSynthetic || method.name !in HOOK_METHODS) continue
+                val signature = method.toGenericString()
+                if (!seen.add(signature)) continue
+                if (hook(method)) hooked++
+            }
+            type = type.superclass
+        }
+        return hooked
     }
 
     private fun hook(method: Method): Boolean = try {
@@ -68,9 +91,10 @@ object SystemUiLiquidNotifications {
                 }
             }
         })
+        XposedBridge.log("FLUID UI: hooked ${method.declaringClass.simpleName}.${method.name}")
         true
     } catch (t: Throwable) {
-        XposedBridge.log("FLUID UI: could not hook ${method.name}: ${t.javaClass.simpleName}")
+        XposedBridge.log("FLUID UI: could not hook ${method.declaringClass.simpleName}.${method.name}: ${t.javaClass.simpleName}")
         false
     }
 
@@ -88,13 +112,20 @@ object SystemUiLiquidNotifications {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radiusDp * density
             setColor(Color.argb(fillAlpha, Color.red(accent), Color.green(accent), Color.blue(accent)))
-            setStroke((0.8f * density).coerceAtLeast(1f).toInt(),
-                Color.argb(105, Color.red(accent), Color.green(accent), Color.blue(accent)))
+            setStroke(
+                (0.8f * density).coerceAtLeast(1f).toInt(),
+                Color.argb(105, Color.red(accent), Color.green(accent), Color.blue(accent)),
+            )
         }
         val layer = LayerDrawable(arrayOf(base, glass))
         synchronized(originals) { applied[row] = layer }
         row.background = layer
     }
 
-    private val HOOK_METHODS = setOf("onFinishInflate", "onAttachedToWindow", "updateBackgroundColors", "onLayout")
+    private val HOOK_METHODS = setOf(
+        "onFinishInflate",
+        "onAttachedToWindow",
+        "updateBackgroundColors",
+        "onLayout",
+    )
 }
