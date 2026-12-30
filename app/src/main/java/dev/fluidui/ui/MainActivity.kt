@@ -132,13 +132,49 @@ class MainActivity : Activity() {
             Tab.NOTIFICATIONS -> notifications(list)
             Tab.COLORS -> colors(list)
             Tab.PHONE -> phone(list)
-            Tab.NOW_BAR -> comingSoon(list, "Now Bar", "Needs your System UI report first (see the Phone tab).")
+            Tab.NOW_BAR -> nowBar(list)
             Tab.WIDGETS -> comingSoon(list, "Widgets", "Planned after Edge Glow and the Now Bar.")
             Tab.EDGE_GLOW -> comingSoon(list, "Edge Glow", "Planned after the live notification animation.")
             Tab.ICONS -> comingSoon(list, "Icon Presets", "The 8 glass presets need a One UI Home hook.")
         }
 
         page.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+
+    private fun nowBar(list: LinearLayout) {
+        list.add(card("Liquid System Now Bar") {
+            add(hint("A real System UI overlay for ongoing activities. It uses the liquid surface and keeps the originating notification intents intact."), 6)
+            add(label(if (prefs.nowBarEnabled) "Enabled · restart System UI to apply" else "Disabled", 14f,
+                if (prefs.nowBarEnabled) 0xFF8CE6A8.toInt() else 0xFFFFC978.toInt()), 8)
+            add(pill(if (prefs.nowBarEnabled) "Disable Now Bar" else "Enable Now Bar") {
+                prefs.nowBarEnabled = !prefs.nowBarEnabled
+                show()
+            }, 10)
+            add(hint("Supported activity sources are active notifications, including media and timer notifications. Charging state is shown while the phone is plugged in."), 8)
+            add(pill("Restart System UI") { confirmRestart() }, 10)
+        })
+        list.add(card("Liquid surface") {
+            add(setting("Width", 0.55f, 1f, 0.01f, { it.widthFraction }, ::percent) { s, v ->
+                s.copy(widthFraction = v)
+            }, 10)
+            add(setting("Height", 84f, 170f, 2f, { it.heightDp }, ::dps) { s, v ->
+                s.copy(heightDp = v)
+            }, 10)
+            add(setting("Distance from top", 0f, 110f, 2f, { it.topDp }, ::dps) { s, v ->
+                s.copy(topDp = v)
+            }, 10)
+            add(setting("Corner radius", 0f, 48f, 2f, { it.cornerDp }, ::dps) { s, v ->
+                s.copy(cornerDp = v)
+            }, 10)
+            add(setting("Opacity", 0.55f, 1f, 0.01f, { it.opacity }, ::percent) { s, v ->
+                s.copy(opacity = v)
+            }, 10)
+            add(pill("Reset surface") {
+                prefs.liquid = LiquidSettings()
+                show()
+            }, 12)
+        }, 12)
     }
 
     private fun comingSoon(list: LinearLayout, title: String, why: String) {
