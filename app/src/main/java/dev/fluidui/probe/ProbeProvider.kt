@@ -58,6 +58,7 @@ class ProbeProvider : ContentProvider() {
             "config" -> Bundle().apply {
                 putBoolean("enabled", store.getBoolean("systemUiEnabled", false) &&
                     !store.getBoolean("restartGuardDisabled", false))
+                putBoolean("nowBarEnabled", store.getBoolean("nowBarEnabled", false))
                 putInt("accent", dev.fluidui.settings.Prefs(ctx).tint())
                 putFloat("cornerDp", store.getFloat("corner", 28f).coerceIn(0f, 48f))
                 putFloat("opacity", store.getFloat("opacity", 0.92f).coerceIn(0.55f, 1f))
