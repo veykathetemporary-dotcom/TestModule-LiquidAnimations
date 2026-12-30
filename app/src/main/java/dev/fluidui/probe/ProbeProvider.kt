@@ -32,6 +32,9 @@ class ProbeProvider : ContentProvider() {
                         putString("appName", item.appName)
                         putLong("postTime", item.postTime)
                         putBoolean("ongoing", item.ongoing)
+                        putString("category", item.source.notification.category)
+                        putBoolean("media", item.source.notification.category == android.app.Notification.CATEGORY_TRANSPORT ||
+                            item.source.notification.extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION))
                         putString("title", item.title)
                         putString("text", item.text)
                         putParcelable("contentIntent", item.contentIntent)
@@ -62,6 +65,9 @@ class ProbeProvider : ContentProvider() {
                 putInt("accent", dev.fluidui.settings.Prefs(ctx).tint())
                 putFloat("cornerDp", store.getFloat("corner", 28f).coerceIn(0f, 48f))
                 putFloat("opacity", store.getFloat("opacity", 0.92f).coerceIn(0.55f, 1f))
+                putFloat("width", store.getFloat("width", 0.92f).coerceIn(0.55f, 1f))
+                putFloat("height", store.getFloat("height", 100f).coerceIn(84f, 170f))
+                putFloat("top", store.getFloat("top", 44f).coerceIn(0f, 110f))
             }
             "module_start" -> {
                 val enabled = store.getBoolean("systemUiEnabled", false)
